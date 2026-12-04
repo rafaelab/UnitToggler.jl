@@ -4,12 +4,14 @@ version = "0.1.0"
 authors = ["Rafael Alves Batista <rafaelab@users.noreply.github.com>"]
 
 [deps]
+Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [compat]
-Unitful = "1.22"
+Reexport = "1"
 Test = "1"
-julia = "1.10"
+Unitful = "1.22"
+julia = "1.11"
 
 [extras]
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
