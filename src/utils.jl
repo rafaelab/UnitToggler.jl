@@ -1,7 +1,8 @@
 export
 	getUnitSystem,
 	getUnitSystemModule,
-	unitifyQuantity
+	unitifyQuantity,
+	numericType
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -65,6 +66,18 @@ This is how tabulated `Unitful` data (e.g., masses in MeV/c²) enter the unitles
 @inline unitifyQuantity(::UnitfullSystem, x, unit::Units) = uconvert(unit, x)
 @inline unitifyQuantity(::UnitlessSystem, x::AbstractQuantity, unit::Units) = ustrip(unit, x)
 @inline unitifyQuantity(::UnitlessSystem, x::Real, ::Units) = x
+
+
+
+# ----------------------------------------------------------------------------------------------- #
+#
+@doc """
+	numericType(::Type{T}) -> Type
+
+Return the plain floating-point type underlying `T` (e.g., `Float64` for both `Float64` and a `Unitful` quantity in metres with `Float64` values).
+This function is *not* exported, as it is intended for internal use within the package.
+"""
+@inline numericType(::Type{T}) where {T} = typeof(float(one(T)))
 
 
 

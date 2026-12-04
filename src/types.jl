@@ -36,6 +36,10 @@ struct UnitfullSystem <: AbstractUnitSystem
 end
 
 
+# ----------------------------------------------------------------------------------------------- #
+#
+Base.getproperty(::UnitlessSystem, s::Symbol) = getproperty(Unitless, s)
+Base.getproperty(::UnitfullSystem, s::Symbol) = getproperty(Unitfull, s)
 
 
 # ----------------------------------------------------------------------------------------------- #
