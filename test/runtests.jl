@@ -112,3 +112,6 @@ end
 	@test area(3.0 * u"m") == 6.0 * u"m^2"
 	@test area([1.0 * u"m", 2.0 * u"m"]) == [2.0, 4.0] * u"m^2"
 end
+
+
+include("toggler.jl")
