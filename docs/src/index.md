@@ -38,7 +38,7 @@ UnitfullSystem()
 julia> unitifyQuantity(UnitlessSystem(), 1. * u"km", u"m")
 1000.0
 
-julia> unitifyQuantity(UnitfullSystem(), 1. * "km", u"m")
+julia> unitifyQuantity(UnitfullSystem(), 1. * u"km", u"m")
 1000.0 m
 ```
 
