@@ -6,6 +6,9 @@ import UnitToggler: AbstractUnitSystem
 
 
 
+
+# ----------------------------------------------------------------------------------------------- #
+#
 @testset "unit system types" begin
 	@test UnitlessSystem <: AbstractUnitSystem
 	@test UnitfullSystem <: AbstractUnitSystem
@@ -114,4 +117,9 @@ end
 end
 
 
+# ----------------------------------------------------------------------------------------------- #
+#
 include("toggler.jl")
+
+
+# ----------------------------------------------------------------------------------------------- #
