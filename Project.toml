@@ -1,6 +1,6 @@
 name = "UnitToggler"
 uuid = "39985c02-4740-4dd2-8614-c18e272681f0"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Rafael Alves Batista <rafaelab@users.noreply.github.com>"]
 
 [deps]

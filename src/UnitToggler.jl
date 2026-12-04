@@ -11,7 +11,7 @@ import Unitful:
 
 include("types.jl")
 include("utils.jl")
-
+include("toggler.jl")
 
 
 end # module

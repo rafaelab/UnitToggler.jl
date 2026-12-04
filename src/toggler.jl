@@ -4,8 +4,10 @@ export
 
 # ----------------------------------------------------------------------------------------------- #
 #
-@doc """
-	@unitToggler f(args...; kwargs...) [kernel]
+@doc raw"""
+	@unitToggler f(args...; kwargs...)
+	@unitToggler f(args...; kwargs...) kernel = name
+	@unitToggler f(args...; kwargs...) name
 
 Generate the unitless and the unitful methods of `f` from a single signature.
 Every occurrence of `Toggle{Unitless, Unitfull}` in the signature is a placeholder: the first generated method replaces it by `Unitless`, the second by `Unitfull`.
@@ -24,9 +26,14 @@ A docstring placed before the macro call documents `f`.
 
 # Input
 - `signature`: a function signature (without body) containing at least one `Toggle{Unitless, Unitfull}`
-- `kernel` [optional]: name of the function to forward to; defaults to `_f` for a function `f`
+- `kernel` [optional]: name of the function to forward to, as `kernel = name` or just `name`; defaults to `_f` for a function `f`
 """
-macro unitToggler(signature; kernel = nothing)
+macro unitToggler(signature, kernel = nothing)
+	# macros cannot take keyword arguments: `kernel = name` arrives as the expression `:(kernel = name)`
+	if Meta.isexpr(kernel, :(=), 2) && kernel.args[1] === :kernel
+		kernel = kernel.args[2]
+	end
+
 	call, _, _ = _splitSignature(signature)
 
 	fname = call.args[1]
@@ -37,7 +44,7 @@ macro unitToggler(signature; kernel = nothing)
 	if isnothing(kernel)
 		kernel = Symbol("_", fname)
 	elseif ! (kernel isa Symbol || Meta.isexpr(kernel, :.))
-		throw(ArgumentError("`@unitToggler` expects the kernel to be a function name; got `$(kernel)`."))
+		throw(ArgumentError("`@unitToggler` expects the kernel to be a function name, given as `kernel = name` or `name`; got `$(kernel)`."))
 	end
 
 	found = Ref(false)
@@ -48,13 +55,11 @@ macro unitToggler(signature; kernel = nothing)
 	signatureUnitfull = _substituteToggle(signature, 2, found)
 
 	return esc(Expr(:block,
-			Expr(
-				:macrocall, GlobalRef(Core, Symbol("@__doc__")), __source__, Expr(:function, fname)),
-				_generateMethod(signatureUnitless, kernel, UnitlessSystem(), __source__),
-				_generateMethod(signatureUnitfull, kernel, UnitfullSystem(), __source__),
-				fname
-			)
-		)
+		Expr(:macrocall, GlobalRef(Core, Symbol("@__doc__")), __source__, Expr(:function, fname)),
+		_generateMethod(signatureUnitless, kernel, UnitlessSystem(), __source__),
+		_generateMethod(signatureUnitfull, kernel, UnitfullSystem(), __source__),
+		fname
+	))
 end
 
 

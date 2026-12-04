@@ -27,10 +27,10 @@ UnitlessSystem()
 julia> getUnitSystem(Unitful.Quantity)
 UnitfullSystem()
 
-julia> getUnitSystem(1.0)
+julia> getUnitSystem(1.)
 UnitlessSystem()
 
-julia> getUnitSystem(1.0u"m")
+julia> getUnitSystem(1. * u"m")
 UnitfullSystem()
 
 julia> getUnitSystem(u"m/s")
@@ -49,11 +49,11 @@ Define one method per unit system for whatever depends on it, and let the input 
 ```jldoctest pattern
 julia> speedOfLight(::UnitlessSystem) = 2.99792458e8;
 
-julia> speedOfLight(::UnitfullSystem) = 2.99792458e8u"m/s";
+julia> speedOfLight(::UnitfullSystem) = 2.99792458e8 * u"m/s";
 
-julia> restEnergy(mass) = mass * speedOfLight(getUnitSystem(mass))^2;
+julia> restEnergy(mass) = mass * speedOfLight(getUnitSystem(mass)) ^ 2;
 
-julia> restEnergy(1.0)
+julia> restEnergy(1.)
 8.987551787368176e16
 
 julia> restEnergy(1. * u"kg") |> u"J"
@@ -97,7 +97,7 @@ julia> unitifyQuantity(UnitfullSystem(), 1. * u"km", u"m")
 julia> unitifyQuantity(UnitlessSystem(), 1. * u"km", u"m")
 1000.0
 
-julia> unitifyQuantity(UnitlessSystem(), 42.0, u"m")
+julia> unitifyQuantity(UnitlessSystem(), 42., u"m")
 42.0
 ```
 
@@ -123,6 +123,76 @@ julia> try
        end
 true
 ```
+
+
+## Generating both methods with `@unitToggler`
+
+Calling `getUnitSystem` inside the function is enough when the arguments may be anything.
+Often, however, you want the public method to *restrict* its arguments, e.g., to accept either a plain `Real` or a length, and nothing else.
+Writing those two methods by hand is repetitive; `@unitToggler` generates them from a single signature.
+
+In the signature, `Toggle{Unitless, Unitfull}` marks the types that differ between the two representations.
+The macro creates one method with every `Toggle` replaced by its first parameter, and another with every `Toggle` replaced by its second parameter.
+Both forward their arguments to a kernel function, by default the function name prefixed with an underscore, with the unit system prepended:
+```jldoctest toggler
+julia> _kineticEnergy(::UnitlessSystem, m, v) = m * v ^ 2 / 2;
+
+julia> _kineticEnergy(::UnitfullSystem, m, v) = uconvert(u"J", m * v ^ 2 / 2);
+
+julia> @unitToggler kineticEnergy(m::Toggle{Real, Unitful.Mass}, v::Toggle{Real, Unitful.Velocity})
+kineticEnergy (generic function with 2 methods)
+
+julia> kineticEnergy(2., 3.)
+9.0
+
+julia> kineticEnergy(2. * u"kg", 3. * u"m/s")
+9.0 J
+```
+Mixing representations, or passing a quantity of the wrong dimension, is a `MethodError`, just as if the two methods had been written by hand:
+```jldoctest toggler; filter = r"no method matching kineticEnergy\(.*\)"
+julia> kineticEnergy(2. * u"kg", 3.)
+ERROR: MethodError: no method matching kineticEnergy(::Quantity{Float64, 𝐌, Unitful.FreeUnits{(kg,), 𝐌, nothing}}, ::Float64)
+[...]
+```
+
+The macro expansion is short and can be inspected with `@macroexpand`.
+The example above is equivalent to:
+```julia
+function kineticEnergy end
+
+@inline kineticEnergy(m::Real, v::Real) = _kineticEnergy(UnitlessSystem(), m, v)
+@inline kineticEnergy(m::Unitful.Mass, v::Unitful.Velocity) = _kineticEnergy(UnitfullSystem(), m, v)
+```
+so there is no runtime overhead.
+
+### Supported signatures
+
+`Toggle` can appear anywhere a type can, and the rest of the signature is copied as is:
+```julia
+# defaults, varargs, and keyword arguments (keywords are forwarded by name)
+@unitToggler f(x::Toggle{Real, Unitful.Length}, n::Int = 3; t::Toggle{Real, Unitful.Time} = 1., kwargs...)
+@unitToggler g(xs::Toggle{Real, Unitful.Length}...)
+
+# nested in parametric types, and in `where` clauses
+@unitToggler h(v::AbstractVector{<: Toggle{Real, Unitful.Length}})
+@unitToggler k(x::T, y::T) where {T <: Toggle{Real, Unitful.Length}}
+
+# unnamed arguments and return types
+@unitToggler p(x::Toggle{Real, Unitful.Length}, ::Type{T}) where {T <: AbstractFloat}
+@unitToggler q(x::Toggle{Float64, Unitful.Length{Float64}})::Toggle{Float64, Unitful.Length{Float64}}
+```
+
+A different kernel can be given as a second argument (`kernel = name`, or just `name`), and a docstring placed before the macro call documents the generated function:
+```julia
+"""
+	kineticEnergy(m, v)
+
+Kinetic energy of a body of mass `m` and speed `v`, either as `Unitful` quantities or as plain S.I. numbers.
+"""
+@unitToggler kineticEnergy(m::Toggle{Real, Unitful.Mass}, v::Toggle{Real, Unitful.Velocity}) kernel = kineticEnergyKernel
+```
+
+Signatures without any `Toggle`, `Toggle` with a number of parameters other than two, and qualified function names (e.g., `Base.f`) are rejected with an `ArgumentError` when the macro is expanded.
 
 
 ## `getUnitSystemModule`
