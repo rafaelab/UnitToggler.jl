@@ -7,6 +7,7 @@ module TogglerFixtures
 	_single(U, x) = (U, x)
 	_pair(U, x, y) = (U, x, y)
 	_withDefault(U, x, n) = (U, x, n)
+	_toggledDefault(U, x, y) = (U, x, y)
 	_vararg(U, xs...) = (U, xs)
 	_keywords(U, x; scale, extra...) = (U, x, scale, values(extra))
 	_unnamed(U, x, ::Type{T}) where {T} = (U, T(ustrip(x)))
@@ -18,8 +19,9 @@ module TogglerFixtures
 	@unitToggler single(x::Toggle{Real, Unitful.Length})
 	@unitToggler pair(x::Toggle{Real, Unitful.Length}, y::Integer)
 	@unitToggler withDefault(x::Toggle{Real, Unitful.Length}, n::Int = 3)
+	@unitToggler toggledDefault(x::Toggle{Real, Unitful.Length}, y::Toggle{Real, Unitful.Length} = Toggle{1., 1. * u"m"})
 	@unitToggler vararg(xs::Toggle{Real, Unitful.Length}...)
-	@unitToggler keywords(x::Toggle{Real, Unitful.Length}; scale::Toggle{Real, Unitful.Time} = 2., extra...)
+	@unitToggler keywords(x::Toggle{Real, Unitful.Length}; scale::Toggle{Real, Unitful.Time} = Toggle{2., 2. * u"s"}, extra...)
 	@unitToggler unnamed(x::Toggle{Real, Unitful.Length}, ::Type{T}) where {T <: AbstractFloat}
 	@unitToggler vector(v::AbstractVector{<: Toggle{Real, Unitful.Length}})
 	@unitToggler parametric(x::T, y::T) where {T <: Toggle{Real, Unitful.Length}}
@@ -69,6 +71,10 @@ end
 		@test F.withDefault(1.) === (ul, 1., 3)
 		@test F.withDefault(m) === (uf, m, 3)
 		@test F.withDefault(m, 5) === (uf, m, 5)
+		@test F.toggledDefault(2.) === (ul, 2., 1.)
+		@test F.toggledDefault(m) === (uf, m, 1. * u"m")
+		@test F.toggledDefault(m, 2m) === (uf, m, 2m)
+		@test_throws MethodError F.toggledDefault(m, 2.)
 	end
 
 	@testset "varargs" begin
@@ -80,7 +86,9 @@ end
 	@testset "keyword arguments" begin
 		@test F.keywords(1.) === (ul, 1., 2., NamedTuple())
 		@test F.keywords(1.; scale = 4) === (ul, 1., 4, NamedTuple())
+		@test F.keywords(m) === (uf, m, 2. * u"s", NamedTuple())
 		@test F.keywords(m; scale = 1. * u"s", a = 1) === (uf, m, 1. * u"s", (a = 1,))
+		@test (@inferred F.keywords(m; scale = 1. * u"s")) === (uf, m, 1. * u"s", NamedTuple())
 		@test_throws TypeError F.keywords(m; scale = 1.)
 	end
 
@@ -131,6 +139,16 @@ end
 		@test_throws ArgumentError expand(:(@unitToggler f(x::Toggle{Real, Unitful.Length}) 1))
 		@test_throws ArgumentError expand(:(@unitToggler f(x::Toggle{Real, Unitful.Length}) other = g))
 		@test_throws ArgumentError expand(:(@unitToggler f((a, b)::Toggle{Real, Unitful.Length})))
+	end
+
+	@testset "methods that dispatch cannot tell apart are rejected" begin
+		expand(ex) = macroexpand(@__MODULE__, ex)
+		@test_throws ArgumentError expand(:(@unitToggler f(x::Real; t::Toggle{Real, Unitful.Time})))
+		@test_throws ArgumentError expand(:(@unitToggler f(x::Real)::Toggle{Float64, Unitful.Length{Float64}}))
+		@test_throws ArgumentError expand(:(@unitToggler f(x::Toggle{Real, Real})))
+		@test_throws ArgumentError expand(:(@unitToggler f(x::Real, y::Toggle{Real, Unitful.Length} = Toggle{1., 1. * u"m"})))
+		@test expand(:(@unitToggler f(xs::Toggle{Real, Unitful.Length}...))) isa Expr
+		@test expand(:(@unitToggler f(x::T) where {T <: Toggle{Real, Unitful.Length}})) isa Expr
 	end
 
 end
