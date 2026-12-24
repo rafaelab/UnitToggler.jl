@@ -133,9 +133,32 @@ end
 
 @testset "getUnitSystemModule is an extension point" begin
 	@test getUnitSystemModule isa Function
-	@test isempty(methods(getUnitSystemModule))
+	@test ! hasmethod(getUnitSystemModule, Tuple{Type{UnitlessSystem}})
+	@test ! hasmethod(getUnitSystemModule, Tuple{Type{UnitfullSystem}})
 	@test_throws MethodError getUnitSystemModule(UnitlessSystem())
 	@test_throws MethodError getUnitSystemModule(UnitfullSystem)
+	@test_throws MethodError UnitlessSystem().L
+end
+
+
+# a unit system of the tests only, so that `UnitlessSystem` and `UnitfullSystem` get no methods here
+module _TestNamespace
+	using Unitful
+	const L = 2.0 * u"m"
+end
+
+struct _TestSystem <: AbstractUnitSystem
+end
+
+UnitToggler.getUnitSystemModule(::Type{_TestSystem}) = _TestNamespace
+
+
+@testset "properties of a unit system are those of its module" begin
+	getL(U) = U.L
+	@test getUnitSystemModule(_TestSystem()) === _TestNamespace
+	@test _TestSystem().L === _TestNamespace.L
+	@test @inferred(getL(_TestSystem())) === 2.0 * u"m"
+	@test_throws UndefVarError _TestSystem().nonexistent
 end
 
 

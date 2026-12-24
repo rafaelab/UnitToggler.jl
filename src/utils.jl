@@ -76,12 +76,21 @@ end
 
 Returns the module holding the quantities associated with a given `AbstractUnitSystem` type or instance.
 
-UnitToggler.jl does not define any such module itself, so this function has no methods here.
+UnitToggler.jl does not define any such module itself, so this function has no method for any unit-system type here.
 It is an extension point for packages that provide parallel unitful and unitless namespaces of quantities (e.g., `MyModule.Unitfull` and `MyModule.Unitless`).
+Such a package adds the methods for the types, e.g., `getUnitSystemModule(::Type{UnitlessSystem}) = Unitless`; the method for instances follows.
 Calling it without such a package loaded throws a `MethodError`.
+
+The properties of a unit system are forwarded to its module: `U.name` is `getproperty(getUnitSystemModule(U), name)`.
+Thus, `getUnitSystem(x).c` is `Unitless.c` or `Unitfull.c`, according to the type of `x`.
+Accessing a property of a unit system whose module is not defined throws a `MethodError`.
+
+Only one package in a session can map a given unit system onto a module: a second package defining the same methods would overwrite those of the first.
 """
 function getUnitSystemModule
 end
+
+@inline getUnitSystemModule(U::AbstractUnitSystem) = getUnitSystemModule(typeof(U))
 
 
 # ----------------------------------------------------------------------------------------------- #

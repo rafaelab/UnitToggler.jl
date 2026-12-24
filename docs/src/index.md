@@ -15,7 +15,7 @@ UnitToggler.jl is a tiny dispatch layer that lets one function work both with pl
 - `getUnitSystem` maps a type, a value, an array, or several arguments onto one of these singletons; the choice is made at compile time.
 - `unitifyQuantity` expresses a quantity in the representation of a given unit system (a `Unitful` quantity in a given unit, or its bare value in that unit); `attachUnit` does the same for a plain number given in a unit.
 - `@unitToggler` generates the unitless and unitful methods of a function from a single signature, forwarding both to one kernel.
-- `getUnitSystemModule` is an extension point for packages that provide parallel unitful and unitless namespaces.
+- `getUnitSystemModule` is an extension point for packages that provide parallel unitful and unitless namespaces; the properties of a unit system are forwarded to its module (e.g., `getUnitSystem(x).c`).
 - `ɄnitSys` and `UnitSys` are public (unexported) constants holding the two singletons.
 
 

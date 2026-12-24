@@ -289,7 +289,22 @@ The macro only rewrites syntax, and three rules follow from this.
 
 Some packages (e.g., [Cosmonstants.jl](https://github.com/rafaelab/Cosmonstants.jl)) expose two parallel namespaces of quantities, one with units and one without.
 `getUnitSystemModule` is the hook through which such packages map a unit system onto the corresponding module.
-UnitToggler.jl itself does not provide any methods for it.
+UnitToggler.jl itself does not map any unit system onto a module.
+
+A package with modules `Unitless` and `Unitfull` defines the methods for the two types:
+```julia
+UnitToggler.getUnitSystemModule(::Type{UnitlessSystem}) = Unitless
+UnitToggler.getUnitSystemModule(::Type{UnitfullSystem}) = Unitfull
+```
+The method for instances follows, and so does property access: the properties of a unit system are those of its module.
+A formula can therefore take its constants from the unit system of its input,
+```julia
+restEnergy(m) = m * getUnitSystem(m).c ^ 2
+```
+where `getUnitSystem(m).c` is `Unitless.c` for a plain number and `Unitfull.c` for a `Unitful` quantity.
+The units of the plain numbers must then be those of the constants in `Unitless` (see [Caveats](@ref)).
+
+Only one package in a session can map a given unit system onto a module: a second package defining the same methods would overwrite those of the first.
 
 
 ## What happens for unsupported inputs?
