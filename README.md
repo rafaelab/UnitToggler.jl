@@ -4,7 +4,7 @@
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://rafaelab.github.io/UnitToggler.jl/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-UnitToggler.jl is a tiny dispatch layer that lets one function work both with plain numbers (unitless, S.I. values) and with [Unitful.jl](https://github.com/PainterQubits/Unitful.jl) quantities, without manual `if x isa Quantity` branches.
+UnitToggler.jl is a tiny dispatch layer that lets one function work both with plain numbers (with units implied by convention) and with [Unitful.jl](https://github.com/PainterQubits/Unitful.jl) quantities, without manual `if x isa Quantity` branches.
 It was originally part of [Cosmonstants.jl](https://github.com/rafaelab/Cosmonstants.jl).
 
 

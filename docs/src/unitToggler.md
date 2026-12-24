@@ -9,9 +9,13 @@ end
 Physical code often needs to run in two modes:
 
 - with `Unitful.jl` quantities, for safety and readability;
-- with plain numbers (S.I. values), for speed or for interoperability with code that does not understand units.
+- with plain numbers, for speed or for interoperability with code that does not understand units.
 
 The toggler is the small layer that lets you move between those two representations without writing manual `if x isa Quantity` branches in every function.
+
+The distinction is between having units attached or not, not between unit systems.
+Plain numbers are in whatever units the caller chooses (S.I., cgs, astronomical units, …); UnitToggler neither imposes nor records them.
+What it requires is that formulas stay dimensionally explicit, writing every constant (e.g., the speed of light) rather than setting it to one, so that the same expression is valid in both representations.
 
 
 ## The basic idea
@@ -62,34 +66,61 @@ julia> restEnergy(1. * u"kg") |> u"J"
 The body of `restEnergy` never mentions units explicitly.
 It only asks for the appropriate system and lets dispatch do the rest.
 
+The two instances are also available as the constants `ɄnitSys` (unitless) and `UnitSys` (unitful).
+They are public but not exported, because several packages define constants of the same names; import them explicitly:
+```julia
+using UnitToggler: ɄnitSys, UnitSys
+```
+
 
 ## Types, values, and arrays
 
 The toggler accepts more than one shape of input:
 - a type such as `Float64` or `Unitful.Quantity`;
-- a value such as `2.0` or `3.0u"s"`;
-- an array, in which case the element type is inspected.
+- a value such as `2.0`, `1.0 + 2.0im` or `3.0u"s"`;
+- an array or an array type, in which case the element type is inspected (recursively, for nested arrays).
+
+Real and complex numbers are both unitless.
+`missing` is ignored in the element type, so an array of measurements with gaps is classified by its other entries.
 ```jldoctest
 julia> getUnitSystem([1.0, 2.0, 3.0])
 UnitlessSystem()
 
-julia> getUnitSystem([1.0 * u"m", 2.0 * u"m"])
+julia> getUnitSystem(Vector{typeof(1.0 * u"m")})
 UnitfullSystem()
 
-julia> getUnitSystem([1.0 * u"m", 2.0 * u"s"]) # heterogeneous units are fine
+julia> getUnitSystem([1.0, missing])
+UnitlessSystem()
+
+julia> getUnitSystem([1.0 * u"m", 2.0 * u"s"]) # heterogeneous units: unitful, with an abstract element type
 UnitfullSystem()
 ```
 This makes it convenient for vectorised or tabular workflows where the unit convention is carried by the array element type.
+An array with heterogeneous units, however, has an abstract element type: `getUnitSystem` still resolves it at compile time, but code that computes with its elements is type-unstable and slow.
+
+
+## Several arguments
+
+With several arguments, `getUnitSystem` returns the unit system they share, and rejects a mixture of plain numbers and quantities:
+```jldoctest
+julia> getUnitSystem(2.0 * u"kg", 3.0 * u"m/s")
+UnitfullSystem()
+
+julia> getUnitSystem(2.0, 3.0 * u"m/s")
+ERROR: ArgumentError: `getUnitSystem` received arguments in different unit systems: `UnitlessSystem()` and `UnitfullSystem()`.
+[...]
+```
+This replaces checks such as `getUnitSystem(x) ≠ getUnitSystem(y) && throw(…)` in functions that take several quantities.
 
 
 ## Converting data between representations
 
-Tabulated data frequently come with units that are not S.I. (e.g., masses in MeV/c², distances in km).
+Tabulated data frequently come in units other than those of the computation (e.g., masses in MeV/c², distances in km).
 `unitifyQuantity(U, x, unit)` brings such data into the representation of the unit system `U`:
 - for `UnitfullSystem`, `x` is converted to `unit`;
-- for `UnitlessSystem`, `x` is converted to `unit` and stripped; a plain number is assumed to already be an S.I. value and is returned unchanged.
+- for `UnitlessSystem`, `x` is converted to `unit` and stripped; a plain number is assumed to be already in `unit` and is returned unchanged.
 
-`unit` should be the S.I. unit of the quantity, so that the unitless representation is consistently S.I.
+`unit` thus sets the units of the unitless representation; choose it consistently across a computation.
 ```jldoctest
 julia> unitifyQuantity(UnitfullSystem(), 1. * u"km", u"m")
 1000.0 m
@@ -123,6 +154,50 @@ julia> try
        end
 true
 ```
+
+### Plain numbers, other output units, and broadcasting
+
+The unitless system takes a plain number to be already in `unit`, but the unitful system rejects it with a `Unitful.DimensionError`, since a bare number has no unit to convert from.
+To give a plain number a unit, use `attachUnit`, which equals `unitifyQuantity(U, x * unit, unit)`:
+```jldoctest
+julia> attachUnit(UnitfullSystem(), 2.0, u"J")
+2.0 J
+
+julia> attachUnit(UnitlessSystem(), 2.0, u"J")
+2.0
+```
+
+With four arguments, `unitifyQuantity(U, x, unitUnitless, unitUnitfull)` expresses the unitless output in `unitUnitless` and the unitful output in `unitUnitfull`; this is useful, e.g., for distances kept in Mpc (from UnitfulAstro.jl) but stripped in m.
+Both units must have the same dimensions.
+```jldoctest
+julia> unitifyQuantity(UnitfullSystem(), 1.0 * u"km", u"m", u"cm")
+100000.0 cm
+
+julia> unitifyQuantity(UnitlessSystem(), 1.0 * u"km", u"m", u"cm")
+1000.0
+```
+
+Unit systems behave as scalars under broadcasting:
+```jldoctest
+julia> unitifyQuantity.(UnitlessSystem(), [1.0, 2.0] * u"km", u"m")
+2-element Vector{Float64}:
+ 1000.0
+ 2000.0
+```
+
+### Caveats
+
+Nothing checks that the units of the unitless representation are consistent: a value stripped in km added to one stripped in m, or to a constant given in m, is silently wrong.
+The same holds for plain numbers combined with constants from another package (e.g., through `getUnitSystemModule`): their units must be those of the constants.
+
+Unitful converts integer quantities exactly, so they become `Rational`s when the conversion factor is not an integer:
+```jldoctest
+julia> unitifyQuantity(UnitlessSystem(), 7 * u"mm", u"m")
+7//1000
+```
+This is exact, but slow, and further arithmetic can overflow (`(7 // 1000) ^ 7` throws an `OverflowError`); prefer floating-point quantities in numerical code.
+
+Units are part of the type of a quantity, so pass them as literals or constants, such as `u"m"`: a unit known only at run time makes the result type-unstable.
 
 
 ## Generating both methods with `@unitToggler`
@@ -169,8 +244,8 @@ so there is no runtime overhead.
 
 `Toggle` can appear anywhere a type can, and the rest of the signature is copied as is:
 ```julia
-# defaults, varargs, and keyword arguments (keywords are forwarded by name)
-@unitToggler f(x::Toggle{Real, Unitful.Length}, n::Int = 3; t::Toggle{Real, Unitful.Time} = 1., kwargs...)
+# defaults, varargs, and keyword arguments (keywords are forwarded by name; a toggled default is toggled too)
+@unitToggler f(x::Toggle{Real, Unitful.Length}, n::Int = 3; t::Toggle{Real, Unitful.Time} = Toggle{1., 1. * u"s"}, kwargs...)
 @unitToggler g(xs::Toggle{Real, Unitful.Length}...)
 
 # nested in parametric types, and in `where` clauses
@@ -187,12 +262,27 @@ A different kernel can be given as a second argument (`kernel = name`, or just `
 """
 	kineticEnergy(m, v)
 
-Kinetic energy of a body of mass `m` and speed `v`, either as `Unitful` quantities or as plain S.I. numbers.
+Kinetic energy of a body of mass `m` and speed `v`, either as `Unitful` quantities or as plain numbers in consistent units (e.g., kg and m/s, giving J).
 """
 @unitToggler kineticEnergy(m::Toggle{Real, Unitful.Mass}, v::Toggle{Real, Unitful.Velocity}) kernel = kineticEnergyKernel
 ```
 
-Signatures without any `Toggle`, `Toggle` with a number of parameters other than two, and qualified function names (e.g., `Base.f`) are rejected with an `ArgumentError` when the macro is expanded.
+Signatures without any `Toggle`, `Toggle` with a number of parameters other than two, qualified function names (e.g., `Base.f`), and signatures whose two methods dispatch cannot tell apart (see below) are rejected with an `ArgumentError` when the macro is expanded.
+
+### Defaults, dispatch, and the unitless type
+
+The macro only rewrites syntax, and three rules follow from this.
+
+- *Defaults are shared.*
+  The default of a toggled argument is copied to both methods, so it must be toggled too, writing `Toggle{a, b}` in value position: `t::Toggle{Real, Unitful.Time} = Toggle{1., 1. * u"s"}`.
+  With a plain default, `t::Toggle{Real, Unitful.Time} = 1.`, the unitful method fails whenever `t` is omitted.
+- *Dispatch must tell the two methods apart.*
+  Keyword arguments and return types take no part in dispatch, and the methods generated for omitted default arguments drop those arguments.
+  `Toggle` must therefore change the type of at least one positional argument without a default value; otherwise the second method would overwrite the first, and the macro throws an `ArgumentError` instead.
+  For example, `@unitToggler f(x::Real; t::Toggle{Real, Unitful.Time})` is rejected, since both methods would be `f(x::Real)`.
+- *The unitless type must exclude quantities.*
+  `Unitful.Quantity <: Number`, so with `Toggle{Number, Unitful.Length}` a quantity of the wrong dimension, such as `1.0u"s"`, silently selects the unitless method.
+  Use `Real` (or `Complex`, or a concrete type) for the unitless representation.
 
 
 ## `getUnitSystemModule`
@@ -211,7 +301,14 @@ ERROR: ArgumentError: Unsupported type for `getUnitSystem`: String.
 [...]
 
 julia> getUnitSystem(Any[1.0, 2.0])
-ERROR: ArgumentError: Unsupported type for `getUnitSystem`: Any.
+ERROR: ArgumentError: Unsupported type for `getUnitSystem`: Vector{Any}, whose element type is `Any`.
 [...]
 ```
 That failure mode is intentional: it prevents silent selection of the wrong representation.
+
+To support a type of your own, add a method for the type, not for its values:
+```julia
+UnitToggler.getUnitSystem(::Type{<: MyMeasure{T}}) where {T} = getUnitSystem(T)
+```
+The methods for values (`getUnitSystem(x)`) and for arrays then follow.
+A method for values alone, `getUnitSystem(x::MyMeasure)`, leaves `getUnitSystem([x₁, x₂])` unsupported, since arrays are resolved through their element type.

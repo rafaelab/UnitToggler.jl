@@ -6,16 +6,17 @@ DocTestSetup = quote
 end
 ```
 
-UnitToggler.jl is a tiny dispatch layer that lets one function work both with plain numbers (unitless, S.I. values) and with [Unitful.jl](https://github.com/PainterQubits/Unitful.jl) quantities, without writing manual `if x isa Quantity` branches.
+UnitToggler.jl is a tiny dispatch layer that lets one function work both with plain numbers (with units implied by convention) and with [Unitful.jl](https://github.com/PainterQubits/Unitful.jl) quantities, without writing manual `if x isa Quantity` branches.
 
 
 ## Highlights
 
 - `UnitlessSystem` and `UnitfullSystem` are zero-size singleton types (subtypes of `AbstractUnitSystem`) used purely for dispatch.
-- `getUnitSystem` maps a type, a value, or an array onto one of these singletons; the choice is made at compile time.
-- `unitifyQuantity` expresses a quantity in the representation of a given unit system (a `Unitful` quantity in a fixed unit, or its bare S.I. value).
+- `getUnitSystem` maps a type, a value, an array, or several arguments onto one of these singletons; the choice is made at compile time.
+- `unitifyQuantity` expresses a quantity in the representation of a given unit system (a `Unitful` quantity in a given unit, or its bare value in that unit); `attachUnit` does the same for a plain number given in a unit.
 - `@unitToggler` generates the unitless and unitful methods of a function from a single signature, forwarding both to one kernel.
 - `getUnitSystemModule` is an extension point for packages that provide parallel unitful and unitless namespaces.
+- `ɄnitSys` and `UnitSys` are public (unexported) constants holding the two singletons.
 
 
 ## Installation
