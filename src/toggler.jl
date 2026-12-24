@@ -22,11 +22,28 @@ The kernel is written once, taking the unit system as its first argument, and is
 The signature may also contain default values, varargs, keyword arguments, unnamed arguments (e.g., `::Type{T}`), `where` clauses, and a return type annotation.
 A docstring placed before the macro call documents `f`.
 
-`Toggle` is not a type: it only exists as syntax inside `@unitToggler`.
+`Toggle` is not a type: it only exists as syntax inside `@unitToggler`, and it is substituted in the whole signature, default values included.
+Default values are copied to both methods, so the default of a toggled argument must be toggled too: `t::Toggle{Real, Unitful.Time} = Toggle{1., 1. * u"s"}`.
+A plain default, such as `t::Toggle{Real, Unitful.Time} = 1.`, makes the unitful method fail whenever `t` is omitted.
+
+The two methods must be distinguishable by dispatch: `Toggle` must change the type of at least one positional argument without a default value, since keyword arguments and return types take no part in dispatch.
+The unitless type must exclude `Unitful` quantities: with `Toggle{Number, Unitful.Length}`, a quantity of the wrong dimension (e.g., `1u"s"`) selects the unitless method, because `Unitful.Quantity <: Number`; use `Real`.
 
 # Input
 - `signature`: a function signature (without body) containing at least one `Toggle{Unitless, Unitfull}`
 - `kernel` [optional]: name of the function to forward to, as `kernel = name` or just `name`; defaults to `_f` for a function `f`
+
+# Exceptions
+- `ArgumentError`, when the macro is expanded, if the signature has no `Toggle`, if a `Toggle` does not have exactly two parameters, if the function name is qualified (e.g., `Base.f`), or if the two methods cannot be told apart by dispatch
+
+# Example
+```julia
+_kineticEnergy(::UnitlessSystem, m, v) = m * v ^ 2 / 2
+_kineticEnergy(::UnitfullSystem, m, v) = uconvert(u"J", m * v ^ 2 / 2)
+@unitToggler kineticEnergy(m::Toggle{Real, Unitful.Mass}, v::Toggle{Real, Unitful.Velocity})
+kineticEnergy(2.0, 3.0) # 9.0
+kineticEnergy(2.0u"kg", 3.0u"m/s") # 9.0 J
+```
 """
 macro unitToggler(signature, kernel = nothing)
 	# macros cannot take keyword arguments: `kernel = name` arrives as the expression `:(kernel = name)`
@@ -53,6 +70,9 @@ macro unitToggler(signature, kernel = nothing)
 		throw(ArgumentError("`@unitToggler` requires at least one `Toggle{Unitless, Unitfull}` in the signature of `$(fname)`."))
 	end
 	signatureUnitfull = _substituteToggle(signature, 2, found)
+	if _getDispatchKey(signatureUnitless) == _getDispatchKey(signatureUnitfull)
+		throw(ArgumentError("`@unitToggler` would generate two methods of `$(fname)` that dispatch cannot tell apart, so the second would overwrite the first: `Toggle` must change the type of at least one positional argument without a default value, since keyword arguments and return types take no part in dispatch."))
+	end
 
 	return esc(Expr(:block,
 		Expr(:macrocall, GlobalRef(Core, Symbol("@__doc__")), __source__, Expr(:function, fname)),
@@ -68,9 +88,13 @@ end
 @doc """
 	_isToggle(ex)
 
-Whether the expression `ex` is a `Toggle` placeholder (`Toggle` or `UnitToggler.Toggle`, with or without parameters).
+Whether the expression `ex` is the name of the `Toggle` placeholder (`Toggle` or `UnitToggler.Toggle`).
+A parametrised `Toggle{Unitless, Unitfull}` is not matched here: [`_substituteToggle`](@ref) detects it by applying `_isToggle` to the head of the `:curly` expression.
 """
-_isToggle(ex) = ex === :Toggle || ex == :(UnitToggler.Toggle)
+_isToggle(ex) = false
+_isToggle(ex::Symbol) = ex === :Toggle
+_isToggle(ex::Expr) = ex == :(UnitToggler.Toggle)
+
 
 
 
@@ -126,6 +150,19 @@ function _splitSignature(signature)
 	end
 
 	return signature, returnType, wheres
+end
+
+
+@doc """
+	_getDispatchKey(signature)
+
+Return the parts of a (`Toggle`-free) signature that dispatch sees in every method generated from it: the positional arguments without a default value (varargs included) and the `where` clauses.
+If two signatures have the same key, the methods defined by the second overwrite those of the first, at least for the call without the optional arguments.
+"""
+function _getDispatchKey(signature)
+	call, _, wheres = _splitSignature(signature)
+	required = filter(arg -> ! Meta.isexpr(arg, :parameters) && ! Meta.isexpr(arg, :kw), call.args[2 : end])
+	return (required, wheres)
 end
 
 
