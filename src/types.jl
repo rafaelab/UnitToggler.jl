@@ -66,16 +66,5 @@ const UnitSys = UnitfullSystem()
 Base.broadcastable(U::AbstractUnitSystem) = Ref(U)
 
 
-# ----------------------------------------------------------------------------------------------- #
-#
-@doc """
-	getproperty(U::AbstractUnitSystem, name::Symbol)
-
-The property `name` of the module of the unit system `U`, [`getUnitSystemModule`](@ref)`(U)`: e.g., `getUnitSystem(x).c` is `Unitless.c` or `Unitfull.c`, according to the type of `x`.
-Throws a `MethodError` if no module is defined for `U`.
-"""
-@inline Base.getproperty(U::AbstractUnitSystem, name::Symbol) = getproperty(getUnitSystemModule(U), name)
-
-
 
 # ----------------------------------------------------------------------------------------------- #

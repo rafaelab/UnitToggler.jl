@@ -3,6 +3,21 @@
 
 
 ---
+## 0.3.0 - 2026/12/24
+
+### Unit systems
+- **Breaking:** `getUnitSystemModule` is removed, so that UnitToggler.jl is only a dispatch layer. Mapping a unit system onto a namespace of constants belongs to the package that provides the constants (e.g., Cosmonstants.jl), which can do it with a function of its own, without type piracy.
+
+### `getUnitSystem`
+- **Breaking:** `getUnitSystem` accepts only real numbers as unitless again, as in 0.1.0: complex numbers and `missing`, alone or as array elements (e.g., `[1.0, missing]`), throw an `ArgumentError`, like any other unsupported type. Complex `Unitful` quantities still return `UnitfullSystem()`.
+- The methods for `Union{}` and for array types whose element type is `Any` are removed, so that every method of `getUnitSystem` is a one-liner again: for `Any[1.0]`, the `ArgumentError` names `Any`, not the array type, and `getUnitSystem(Union{})` throws a method ambiguity error.
+- The docstring gives `1.0 * u"m" / u"km"` as an example of a quantity with dimensionless units; the previous example, `1 * u"m" / 1 * u"km"`, is an area.
+
+### `unitifyQuantity` and `attachUnit`
+- **Breaking:** only real values are accepted: `attachUnit` takes a `Real`, and `unitifyQuantity` a `Real` or a `Unitful` quantity with a real value. Complex numbers, complex quantities, and `missing` throw a `MethodError` in both systems; they were converted or returned unchanged.
+
+
+---
 ## 0.2.0 - 2026/12/24
 
 ### Unit toggler

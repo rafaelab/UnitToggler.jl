@@ -77,20 +77,15 @@ using UnitToggler: ɄnitSys, UnitSys
 
 The toggler accepts more than one shape of input:
 - a type such as `Float64` or `Unitful.Quantity`;
-- a value such as `2.0`, `1.0 + 2.0im` or `3.0u"s"`;
+- a value such as `2.0` or `3.0u"s"`;
 - an array or an array type, in which case the element type is inspected (recursively, for nested arrays).
 
-Real and complex numbers are both unitless.
-`missing` is ignored in the element type, so an array of measurements with gaps is classified by its other entries.
 ```jldoctest
 julia> getUnitSystem([1.0, 2.0, 3.0])
 UnitlessSystem()
 
 julia> getUnitSystem(Vector{typeof(1.0 * u"m")})
 UnitfullSystem()
-
-julia> getUnitSystem([1.0, missing])
-UnitlessSystem()
 
 julia> getUnitSystem([1.0 * u"m", 2.0 * u"s"]) # heterogeneous units: unitful, with an abstract element type
 UnitfullSystem()
@@ -188,7 +183,7 @@ julia> unitifyQuantity.(UnitlessSystem(), [1.0, 2.0] * u"km", u"m")
 ### Caveats
 
 Nothing checks that the units of the unitless representation are consistent: a value stripped in km added to one stripped in m, or to a constant given in m, is silently wrong.
-The same holds for plain numbers combined with constants from another package (e.g., through `getUnitSystemModule`): their units must be those of the constants.
+The same holds for plain numbers combined with constants from another package: their units must be those of the constants.
 
 Unitful converts integer quantities exactly, so they become `Rational`s when the conversion factor is not an integer:
 ```jldoctest
@@ -282,29 +277,7 @@ The macro only rewrites syntax, and three rules follow from this.
   For example, `@unitToggler f(x::Real; t::Toggle{Real, Unitful.Time})` is rejected, since both methods would be `f(x::Real)`.
 - *The unitless type must exclude quantities.*
   `Unitful.Quantity <: Number`, so with `Toggle{Number, Unitful.Length}` a quantity of the wrong dimension, such as `1.0u"s"`, silently selects the unitless method.
-  Use `Real` (or `Complex`, or a concrete type) for the unitless representation.
-
-
-## `getUnitSystemModule`
-
-Some packages (e.g., [Cosmonstants.jl](https://github.com/rafaelab/Cosmonstants.jl)) expose two parallel namespaces of quantities, one with units and one without.
-`getUnitSystemModule` is the hook through which such packages map a unit system onto the corresponding module.
-UnitToggler.jl itself does not map any unit system onto a module.
-
-A package with modules `Unitless` and `Unitfull` defines the methods for the two types:
-```julia
-UnitToggler.getUnitSystemModule(::Type{UnitlessSystem}) = Unitless
-UnitToggler.getUnitSystemModule(::Type{UnitfullSystem}) = Unitfull
-```
-The method for instances follows, and so does property access: the properties of a unit system are those of its module.
-A formula can therefore take its constants from the unit system of its input,
-```julia
-restEnergy(m) = m * getUnitSystem(m).c ^ 2
-```
-where `getUnitSystem(m).c` is `Unitless.c` for a plain number and `Unitfull.c` for a `Unitful` quantity.
-The units of the plain numbers must then be those of the constants in `Unitless` (see [Caveats](@ref)).
-
-Only one package in a session can map a given unit system onto a module: a second package defining the same methods would overwrite those of the first.
+  Use `Real` (or a subtype, such as `Float64`) for the unitless representation.
 
 
 ## What happens for unsupported inputs?
@@ -316,9 +289,10 @@ ERROR: ArgumentError: Unsupported type for `getUnitSystem`: String.
 [...]
 
 julia> getUnitSystem(Any[1.0, 2.0])
-ERROR: ArgumentError: Unsupported type for `getUnitSystem`: Vector{Any}, whose element type is `Any`.
+ERROR: ArgumentError: Unsupported type for `getUnitSystem`: Any.
 [...]
 ```
+Complex numbers and `missing` are unsupported too, alone or as array elements (e.g., `[1.0, missing]`).
 That failure mode is intentional: it prevents silent selection of the wrong representation.
 
 To support a type of your own, add a method for the type, not for its values:

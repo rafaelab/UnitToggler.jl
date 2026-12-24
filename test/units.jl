@@ -30,6 +30,7 @@ end
 	@test getUnitSystem(2. * u"km / s") isa UnitfullSystem
 	@test getUnitSystem(u"s") isa UnitfullSystem
 	@test getUnitSystem(u"m / s^2") isa UnitfullSystem
+	@test getUnitSystem((1.0 + 2.0im) * u"m") isa UnitfullSystem
 end
 
 
@@ -54,25 +55,6 @@ end
 end
 
 
-@testset "getUnitSystem from complex numbers" begin
-	@test getUnitSystem(1.0 + 2.0im) isa UnitlessSystem
-	@test getUnitSystem(ComplexF32) isa UnitlessSystem
-	@test getUnitSystem(im) isa UnitlessSystem
-	@test getUnitSystem([1.0 + 2.0im]) isa UnitlessSystem
-	@test getUnitSystem((1.0 + 2.0im) * u"m") isa UnitfullSystem
-end
-
-
-@testset "getUnitSystem with missing values" begin
-	@test getUnitSystem([1.0, missing]) isa UnitlessSystem
-	@test getUnitSystem([1.0 * u"m", missing]) isa UnitfullSystem
-	@test getUnitSystem(Union{Missing, Int}) isa UnitlessSystem
-	@test_throws ArgumentError getUnitSystem(missing)
-	@test_throws ArgumentError getUnitSystem([missing, missing])
-	@test_throws ArgumentError getUnitSystem(Union{Missing, String})
-end
-
-
 @testset "getUnitSystem from several arguments" begin
 	@test getUnitSystem(1.0, 2) === UnitlessSystem()
 	@test getUnitSystem(1.0, 2, [3.0, 4.0]) === UnitlessSystem()
@@ -92,8 +74,11 @@ end
 	@test_throws ArgumentError getUnitSystem(Number)
 	@test_throws ArgumentError getUnitSystem(Vector{<: Real})
 	@test_throws ArgumentError getUnitSystem(3 * u"dB")
-	@test_throws ArgumentError getUnitSystem(Union{})
-	@test_throws ArgumentError getUnitSystem(Union{}[])
+	@test_throws ArgumentError getUnitSystem(1.0 + 2.0im)
+	@test_throws ArgumentError getUnitSystem(ComplexF32)
+	@test_throws ArgumentError getUnitSystem(missing)
+	@test_throws ArgumentError getUnitSystem([1.0, missing])
+	@test_throws ArgumentError getUnitSystem([1.0 * u"m", missing])
 end
 
 
@@ -103,8 +88,6 @@ end
 	@test (@inferred getUnitSystem(Float64)) === UnitlessSystem()
 	@test (@inferred getUnitSystem([1.0 * u"m"])) === UnitfullSystem()
 	@test (@inferred getUnitSystem(Vector{Float64})) === UnitlessSystem()
-	@test (@inferred getUnitSystem([1.0, missing])) === UnitlessSystem()
-	@test (@inferred getUnitSystem(1.0 + 2.0im)) === UnitlessSystem()
 	@test (@inferred getUnitSystem(1.0, 2, 3f0)) === UnitlessSystem()
 	@test (@inferred getUnitSystem(1.0 * u"kg", 2.0 * u"m/s", 3.0 * u"s")) === UnitfullSystem()
 end
@@ -131,37 +114,6 @@ end
 end
 
 
-@testset "getUnitSystemModule is an extension point" begin
-	@test getUnitSystemModule isa Function
-	@test ! hasmethod(getUnitSystemModule, Tuple{Type{UnitlessSystem}})
-	@test ! hasmethod(getUnitSystemModule, Tuple{Type{UnitfullSystem}})
-	@test_throws MethodError getUnitSystemModule(UnitlessSystem())
-	@test_throws MethodError getUnitSystemModule(UnitfullSystem)
-	@test_throws MethodError UnitlessSystem().L
-end
-
-
-# a unit system of the tests only, so that `UnitlessSystem` and `UnitfullSystem` get no methods here
-module _TestNamespace
-	using Unitful
-	const L = 2.0 * u"m"
-end
-
-struct _TestSystem <: AbstractUnitSystem
-end
-
-UnitToggler.getUnitSystemModule(::Type{_TestSystem}) = _TestNamespace
-
-
-@testset "properties of a unit system are those of its module" begin
-	getL(U) = U.L
-	@test getUnitSystemModule(_TestSystem()) === _TestNamespace
-	@test _TestSystem().L === _TestNamespace.L
-	@test @inferred(getL(_TestSystem())) === 2.0 * u"m"
-	@test_throws UndefVarError _TestSystem().nonexistent
-end
-
-
 @testset "unitifyQuantity: unitfull system" begin
 	uf = UnitfullSystem()
 	@test unitifyQuantity(uf, 1. * u"km", u"m") === 1000.0 * u"m"
@@ -184,13 +136,15 @@ end
 end
 
 
-@testset "unitifyQuantity: complex and missing values" begin
-	@test unitifyQuantity(UnitlessSystem(), 1.0 + 2.0im, u"m") === 1.0 + 2.0im
-	@test unitifyQuantity(UnitlessSystem(), (1.0 + 2.0im) * u"km", u"m") == 1000.0 + 2000.0im
-	@test unitifyQuantity(UnitfullSystem(), (1.0 + 2.0im) * u"km", u"m") == (1000.0 + 2000.0im) * u"m"
-	@test ismissing(unitifyQuantity(UnitlessSystem(), missing, u"m"))
-	@test ismissing(unitifyQuantity(UnitfullSystem(), missing, u"m"))
-	@test_throws Unitful.DimensionError unitifyQuantity(UnitfullSystem(), 1.0 + 2.0im, u"m")
+@testset "unitifyQuantity: only real values" begin
+	@test_throws MethodError unitifyQuantity(UnitlessSystem(), 1.0 + 2.0im, u"m")
+	@test_throws MethodError unitifyQuantity(UnitfullSystem(), 1.0 + 2.0im, u"m")
+	@test_throws MethodError unitifyQuantity(UnitlessSystem(), (1.0 + 2.0im) * u"km", u"m")
+	@test_throws MethodError unitifyQuantity(UnitfullSystem(), (1.0 + 2.0im) * u"km", u"m")
+	@test_throws MethodError unitifyQuantity(UnitlessSystem(), missing, u"m")
+	@test_throws MethodError unitifyQuantity(UnitfullSystem(), missing, u"m")
+	@test_throws MethodError unitifyQuantity(UnitlessSystem(), (1.0 + 2.0im) * u"km", u"m", u"cm")
+	@test_throws MethodError unitifyQuantity(UnitfullSystem(), missing, u"m", u"cm")
 end
 
 
@@ -228,9 +182,12 @@ end
 	@test attachUnit(UnitfullSystem(), 2.0, u"J") === 2.0 * u"J"
 	@test attachUnit(UnitlessSystem(), 2.0, u"J") === 2.0
 	@test attachUnit(UnitfullSystem(), 3, u"kg") === 3 * u"kg"
-	@test attachUnit(UnitlessSystem(), 1 + 2im, u"m") === 1 + 2im
 	@test_throws MethodError attachUnit(UnitfullSystem(), 2.0 * u"J", u"J")
 	@test_throws MethodError attachUnit(UnitlessSystem(), 2.0 * u"J", u"J")
+	@test_throws MethodError attachUnit(UnitfullSystem(), 1 + 2im, u"m")
+	@test_throws MethodError attachUnit(UnitlessSystem(), 1 + 2im, u"m")
+	@test_throws MethodError attachUnit(UnitfullSystem(), missing, u"m")
+	@test_throws MethodError attachUnit(UnitlessSystem(), missing, u"m")
 	for x ∈ (0.5, 2.0, 1e-30)
 		@test attachUnit(UnitlessSystem(), x, u"J") === unitifyQuantity(UnitlessSystem(), x * u"J", u"J")
 		@test attachUnit(UnitfullSystem(), x, u"J") === unitifyQuantity(UnitfullSystem(), x * u"J", u"J")
