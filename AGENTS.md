@@ -8,7 +8,7 @@ Dependencies: Unitful (re-exported through Reexport) and nothing else; Julia ≥
 ## Layout
 
 - `src/UnitToggler.jl`: module, `@reexport using Unitful`, imports, `include`s.
-- `src/types.jl`: `AbstractUnitSystem` (public), `UnitlessSystem`, `UnitfullSystem` (exported), the public but unexported constants `ɄnitSys` and `UnitSys`, and `Base.broadcastable`.
+- `src/types.jl`: `AbstractUnitSystem` (public), `UnitlessSystem`, `UnitfullSystem` (exported), and `Base.broadcastable`.
 - `src/utils.jl`: `getUnitSystem` (type-based, resolved at compile time; arrays via `eltype`; several arguments must share one system), `unitifyQuantity` (convert or strip to a given unit; four-argument form with different unitless and unitful units), `attachUnit` (plain number → representation of `U`).
 - `src/toggler.jl`: the `@unitToggler` macro, which generates the unitless and unitful methods of `f` from one signature containing `Toggle{Unitless, Unitfull}` placeholders and forwards to a kernel (`_f` by default) with the unit system prepended; helpers `_substituteToggle`, `_splitSignature`, `_getDispatchKey`, `_nameArgument`, `_generateMethod`.
 - `test/runtests.jl` includes `test/units.jl` (types, `getUnitSystem`, `unitifyQuantity`, `attachUnit`) and `test/toggler.jl` (the macro).
@@ -26,7 +26,7 @@ Dependencies: Unitful (re-exported through Reexport) and nothing else; Julia ≥
 - Unit systems are chosen by dispatch on types, never by `x isa Quantity` branches; new types are supported by adding `getUnitSystem(::Type{<: MyType})`.
 - Only real values are accepted: `Real` is unitless, `AbstractQuantity` and `Units` (including `NoUnits`) are unitful; complex numbers, `missing` and logarithmic units are rejected.
 - UnitToggler neither imposes nor records the units of the unitless representation: they are set by the `unit` passed to `unitifyQuantity` and `attachUnit`.
-- `ɄnitSys` and `UnitSys` stay unexported, because downstream packages define constants with the same names.
+- UnitToggler does not define `ɄnitSys` or `UnitSys`: downstream packages define constants with these names.
 - `@unitToggler` must throw an `ArgumentError` at expansion time when the two generated methods cannot be told apart by dispatch.
 - Docstrings are long and precise about exceptions and edge cases; keep them, the tests and `CHANGELOG.md` consistent with any behavioural change.
 
