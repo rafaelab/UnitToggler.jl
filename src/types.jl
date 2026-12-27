@@ -3,9 +3,7 @@ export
 	UnitfullSystem
 
 public
-	AbstractUnitSystem,
-	ɄnitSys,
-	UnitSys
+	AbstractUnitSystem
 
 
 # ----------------------------------------------------------------------------------------------- #
@@ -38,26 +36,6 @@ It is a subtype of `AbstractUnitSystem`.
 """
 struct UnitfullSystem <: AbstractUnitSystem
 end
-
-
-# ----------------------------------------------------------------------------------------------- #
-#
-@doc """
-	ɄnitSys
-
-The unitless system, `UnitlessSystem()`.
-It is public but not exported, since several packages define a constant of the same name; bring it into scope with `using UnitToggler: ɄnitSys`.
-"""
-const ɄnitSys = UnitlessSystem()
-
-
-@doc """
-	UnitSys
-
-The unitful system, `UnitfullSystem()`.
-It is public but not exported, since several packages define a constant of the same name; bring it into scope with `using UnitToggler: UnitSys`.
-"""
-const UnitSys = UnitfullSystem()
 
 
 
