@@ -66,18 +66,12 @@ julia> restEnergy(1. * u"kg") |> u"J"
 The body of `restEnergy` never mentions units explicitly.
 It only asks for the appropriate system and lets dispatch do the rest.
 
-The two instances are also available as the constants `ɄnitSys` (unitless) and `UnitSys` (unitful).
-They are public but not exported, because several packages define constants of the same names; import them explicitly:
-```julia
-using UnitToggler: ɄnitSys, UnitSys
-```
-
 
 ## Types, values, and arrays
 
 The toggler accepts more than one shape of input:
 - a type such as `Float64` or `Unitful.Quantity`;
-- a value such as `2.0` or `3.0u"s"`;
+- a value such as `2.` or `3. * u"s"`;
 - an array or an array type, in which case the element type is inspected (recursively, for nested arrays).
 
 ```jldoctest
