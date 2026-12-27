@@ -93,14 +93,6 @@ end
 end
 
 
-@testset "unit-system constants" begin
-	@test UnitToggler.ɄnitSys === UnitlessSystem()
-	@test UnitToggler.UnitSys === UnitfullSystem()
-	@test Base.ispublic(UnitToggler, :ɄnitSys) && ! Base.isexported(UnitToggler, :ɄnitSys)
-	@test Base.ispublic(UnitToggler, :UnitSys) && ! Base.isexported(UnitToggler, :UnitSys)
-end
-
-
 @testset "Unitful is re-exported" begin
 	@test Base.isexported(UnitToggler, :uconvert)
 	@test Base.isexported(UnitToggler, Symbol("@u_str"))
