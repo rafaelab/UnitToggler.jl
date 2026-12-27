@@ -1,6 +1,15 @@
 # Change Log
 
 
+---
+## 0.4.0 - 2026/12/27
+
+### Global
+- Created AGENTS.md file for easier cross-checks.
+
+### Unit systems
+- **Breaking:** the public, unexported constants `ɄnitSys` and `UnitSys` are removed; use `UnitlessSystem()` and `UnitfullSystem()` instead.
+
 
 ---
 ## 0.3.0 - 2026/12/24
